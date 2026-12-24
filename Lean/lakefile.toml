@@ -1,0 +1,15 @@
+name = "SwiftVerify"
+version = "0.1.0"
+defaultTargets = ["SwiftVerify"]
+
+[[lean_lib]]
+name = "SwiftVerify"
+
+[[lean_lib]]
+name = "Specifications"
+
+[[lean_lib]]
+name = "Generated"
+
+[[lean_lib]]
+name = "Proofs"
