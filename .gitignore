@@ -1,0 +1,10 @@
+.DS_Store
+.build/
+.swiftpm/
+Lean/.lake/
+Fixtures/SwiftFunctions/.build/
+Fixtures/SwiftFunctions/build/
+Fixtures/ExampleApp/build/
+Reports/*.json
+*.o
+*.dSYM/
