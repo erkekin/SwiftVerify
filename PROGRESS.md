@@ -4,7 +4,7 @@
 
 - [x] **Phase 1 — Environment & Research**: Inspected macOS ARM64 toolchain (`swift 6.4`, `lean 4.33.1`, `lake 5.0.0`, `Xcode 27.1`, `otool`, `nm`, `xcrun llvm-objdump`). Researched DeepMind `arm64-semantics` and `LNSym`; documented findings and modular architecture decision in [docs/research.md](docs/research.md).
 - [x] **Phase 2 — Swift Test Fixtures**: Created and compiled `Fixtures/SwiftFunctions` (`double`, `add`, `increment`, `maximum`, `isEven`) + negative fixture (`SwiftFunctionsBuggyFixture` with `x &* 3`). Inspected actual ARM64 machine code and documented in [Fixtures/SwiftFunctions/README.md](Fixtures/SwiftFunctions/README.md).
-- [ ] **Phase 3 — Mach-O Extractor CLI (`swift-verify`)**: Implement native Swift Mach-O parser (thin & universal/fat), symbol demangling, function extraction, JSON export, and validation against Apple tools (`otool`, `nm`, `llvm-objdump`).
+- [x] **Phase 3 — Mach-O Extractor CLI (`swift-verify`)**: Implemented native Swift Mach-O parser (thin & universal/fat, `__TEXT,__text`, `LC_SYMTAB`, `LC_UUID`, `LC_FUNCTION_STARTS`, IPA + dSYM UUID check), Swift symbol demangling, JSON export, and unit tests (`swift test` passing). Validated against `llvm-objdump` on both linked executables and `.o` object files.
 - [ ] **Phase 4 — Lean 4 ARM64 Semantics**: Formalize `CPU`, `Decode`, `Execute`, `CallingConvention`, and `Correctness` in Lean 4 using `BitVec` with explicit unsupported instruction handling.
 - [ ] **Phase 5 — Formal Specifications**: Write independent Lean 4 specifications for `double`, `add`, `increment`, `maximum`, `isEven`.
 - [ ] **Phase 6 — Machine-Code Proofs**: Connect extracted ARM64 bytes to Lean and prove universal functional correctness for all 5 functions.
