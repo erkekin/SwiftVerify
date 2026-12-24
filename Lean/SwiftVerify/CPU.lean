@@ -77,6 +77,31 @@ def writeReg32 (s : CPUState) (r : Reg) (v : BitVec 32) : CPUState :=
 def advancePC (s : CPUState) : CPUState :=
   { s with pc := s.pc + 4#64 }
 
+@[simp]
+theorem writeReg_pc (s : CPUState) (r : Reg) (v : BitVec 64) :
+    (s.writeReg r v).pc = s.pc := by
+  unfold writeReg; split <;> rfl
+
+@[simp]
+theorem writeReg_returned (s : CPUState) (r : Reg) (v : BitVec 64) :
+    (s.writeReg r v).returned = s.returned := by
+  unfold writeReg; split <;> rfl
+
+@[simp]
+theorem writeReg_xzr (s : CPUState) (v : BitVec 64) :
+    s.writeReg 31 v = s := by
+  rfl
+
+@[simp]
+theorem readReg_xzr (s : CPUState) :
+    s.readReg 31 = 0#64 := by
+  rfl
+
+@[simp] theorem reg_val_0 : (0 : Reg).val = 0 := rfl
+@[simp] theorem reg_val_1 : (1 : Reg).val = 1 := rfl
+@[simp] theorem reg_val_30 : (30 : Reg).val = 30 := rfl
+@[simp] theorem reg_val_31 : (31 : Reg).val = 31 := rfl
+
 end CPUState
 
 end SwiftVerify

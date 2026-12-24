@@ -6,5 +6,7 @@ Fixtures/SwiftFunctions/.build/
 Fixtures/SwiftFunctions/build/
 Fixtures/ExampleApp/build/
 Reports/*.json
+Lean/Generated/Verify_*.lean
+Lean/Generated/Refute_*.lean
 *.o
 *.dSYM/

@@ -20,6 +20,10 @@ struct SwiftVerifyCLI {
                 try runFunctions(args: Array(args.dropFirst()))
             case "extract":
                 try runExtract(args: Array(args.dropFirst()))
+            case "verify":
+                try runVerify(args: Array(args.dropFirst()))
+            case "verify-all":
+                try runVerifyAll(args: Array(args.dropFirst()))
             case "--help", "-h", "help":
                 printUsage()
             default:
@@ -41,8 +45,8 @@ struct SwiftVerifyCLI {
           swift-verify inspect <binary-or-ipa> [--dsym <path>] [--json]
           swift-verify functions <binary-or-ipa> [--dsym <path>] [--json]
           swift-verify extract <binary-or-ipa> --function <name> [--dsym <path>] [--json]
-          swift-verify verify <binary-or-ipa> --function <name> --spec <spec.lean> [--dsym <path>] [--json] [--report <path>]
-          swift-verify verify-all <binary-or-ipa> --spec-dir <dir> [--dsym <path>] [--json] [--report <path>]
+          swift-verify verify <binary-or-ipa> --function <name> --spec <spec.lean> [--dsym <path>] [--lean-dir <dir>] [--json] [--report <path>]
+          swift-verify verify-all <binary-or-ipa> --spec-dir <dir> [--dsym <path>] [--lean-dir <dir>] [--json] [--report <path>]
         """)
     }
 
@@ -166,5 +170,154 @@ struct SwiftVerifyCLI {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         print(String(decoding: try encoder.encode(extracted), as: UTF8.self))
+    }
+
+    static func runVerify(args: [String]) throws {
+        guard let targetPath = args.first, !targetPath.hasPrefix("-") else {
+            fputs("Usage: swift-verify verify <binary-or-ipa> --function <name> --spec <spec.lean> [--dsym <path>] [--json] [--report <path>]\n", stderr)
+            exit(1)
+        }
+        guard let fnName = optionValue("--function", in: args),
+              let specPath = optionValue("--spec", in: args) else {
+            fputs("Missing required options: --function <name> and --spec <spec.lean>\n", stderr)
+            exit(1)
+        }
+        let dsym = optionValue("--dsym", in: args)
+        let leanDir = optionValue("--lean-dir", in: args)
+        let reportPath = optionValue("--report", in: args)
+        let asJSON = args.contains("--json")
+
+        let (binary, ipa) = try loadTarget(path: targetPath, dsymPath: dsym)
+        defer { ipa?.cleanup() }
+
+        let extracted = try ARM64FunctionExtractor().extractFunction(named: fnName, from: binary)
+        let verifier = LeanVerifier(leanProjectDir: leanDir)
+        let report = verifier.verify(
+            binary: binary,
+            displayBinaryPath: targetPath,
+            extracted: extracted,
+            specPath: specPath
+        )
+
+        if let rp = reportPath {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            let data = try encoder.encode(report)
+            let url = URL(fileURLWithPath: rp)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try data.write(to: url)
+        }
+
+        if asJSON {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            print(String(decoding: try encoder.encode(report), as: UTF8.self))
+        } else {
+            printHumanReport(report)
+        }
+
+        if report.status != .verified {
+            exit(2)
+        }
+    }
+
+    static func runVerifyAll(args: [String]) throws {
+        guard let targetPath = args.first, !targetPath.hasPrefix("-") else {
+            fputs("Usage: swift-verify verify-all <binary-or-ipa> --spec-dir <dir> [--dsym <path>] [--json] [--report <path>]\n", stderr)
+            exit(1)
+        }
+        guard let specDir = optionValue("--spec-dir", in: args) else {
+            fputs("Missing required option: --spec-dir <dir>\n", stderr)
+            exit(1)
+        }
+        let dsym = optionValue("--dsym", in: args)
+        let leanDir = optionValue("--lean-dir", in: args)
+        let reportPath = optionValue("--report", in: args)
+        let asJSON = args.contains("--json")
+
+        let (binary, ipa) = try loadTarget(path: targetPath, dsymPath: dsym)
+        defer { ipa?.cleanup() }
+
+        let entries = try FileManager.default.contentsOfDirectory(atPath: specDir)
+            .filter { $0.hasSuffix(".lean") }
+            .sorted()
+
+        let extractor = ARM64FunctionExtractor()
+        let verifier = LeanVerifier(leanProjectDir: leanDir)
+        var reports: [VerificationReport] = []
+
+        for file in entries {
+            let fullSpecPath = URL(fileURLWithPath: specDir).appendingPathComponent(file).path
+            // Convention: Double.lean -> double, IsEven.lean -> isEven
+            let base = URL(fileURLWithPath: file).deletingPathExtension().lastPathComponent
+            let fnName = base.prefix(1).lowercased() + base.dropFirst()
+            let extracted = try extractor.extractFunction(named: fnName, from: binary)
+            let report = verifier.verify(
+                binary: binary,
+                displayBinaryPath: targetPath,
+                extracted: extracted,
+                specPath: fullSpecPath
+            )
+            reports.append(report)
+        }
+
+        if let rp = reportPath {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            let data = try encoder.encode(reports)
+            let url = URL(fileURLWithPath: rp)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try data.write(to: url)
+        }
+
+        if asJSON {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            print(String(decoding: try encoder.encode(reports), as: UTF8.self))
+        } else {
+            for r in reports {
+                printHumanReport(r)
+                print("")
+            }
+            let passed = reports.filter { $0.status == .verified }.count
+            print("Summary: \(passed)/\(reports.count) functions VERIFIED")
+        }
+
+        if reports.contains(where: { $0.status != .verified }) {
+            exit(2)
+        }
+    }
+
+    static func printHumanReport(_ r: VerificationReport) {
+        let passFail: (Bool) -> String = { $0 ? "PASS" : "FAIL" }
+        print("SwiftVerify")
+        print("---------------------------------------")
+        print("Binary: \(URL(fileURLWithPath: r.binaryPath).lastPathComponent)")
+        print("Format: \(r.format)")
+        print("Architecture: \(r.architecture)")
+        print("Function: \(r.function)")
+        print("Address: \(r.functionAddress)")
+        print("Instruction count: \(r.instructionCount)")
+        print("Input width: \(r.inputWidthBits) bits")
+        print("")
+        print("Machine code extracted: \(passFail(r.checks.machineCodeExtracted))")
+        print("Instruction decoding: \(passFail(r.checks.instructionDecoding))")
+        print("Symbolic execution: \(passFail(r.checks.symbolicExecution))")
+        print("Lean proof checking: \(passFail(r.checks.leanProofChecking))")
+        print("")
+        print("Result: \(r.status.rawValue)")
+        if !r.axiomsUsed.isEmpty {
+            print("Axioms: [\(r.axiomsUsed.joined(separator: ", "))]")
+        }
+        if let ce = r.counterexample {
+            print("Counterexample: \(ce)")
+        }
+        if let reason = r.failureReason {
+            print("Detail: \(reason)")
+        }
+        print("Duration: \(r.durationMs) ms")
+        print("")
+        print("Property:")
+        print(r.propertyDescription)
     }
 }
