@@ -10,8 +10,8 @@
 - [x] **Phase 6 — Machine-Code Proofs**: Connected actual extracted ARM64 words from `SwiftFunctionsFixture` to Lean and proved universal correctness for all 5 functions (`double_correct`, `add_correct`, `increment_correct`, `maximum_correct`, `isEven_correct`) over arbitrary initial CPU states.
 - [x] **Phase 7 — Proof Integrity & Negative Tests**: Verified via `#print axioms` that all 8 theorems depend ONLY on standard Lean axioms (`propext`, `Classical.choice`, `Quot.sound`) with zero `sorry` and zero `Lean.ofReduceBool`. Proved concrete counterexample (`double_buggy_refuted`, `x = 1`), formal non-satisfaction (`double_buggy_not_correct`), and explicit decoder rejection (`unsupported_instruction_rejected`).
 - [x] **Phase 8 — CLI Verification Integration**: Implemented `swift-verify verify` and `swift-verify verify-all` with dynamic Lean proof generation, `#print axioms` auditing, automatic concrete counterexample refutation (`REFUTED` vs `VERIFIED` vs `UNSUPPORTED` vs `INCONCLUSIVE` vs `ERROR`), and JSON report generation. All 5/5 positive functions VERIFIED and buggy `double` (`x &* 3`) REFUTED (`input=1, actual=3, expected=2`).
-- [ ] **Phase 9 — iOS IPA Support**: Build minimal ARM64 iOS app fixture, package unsigned `.ipa`, support IPA + Info.plist + Mach-O + dSYM UUID verification in `swift-verify`.
-- [ ] **Phase 10 — Documentation & Demo**: Write comprehensive `README.md`, `docs/architecture.md`, `docs/trusted-computing-base.md`, `docs/limitations.md`, and `./Scripts/demo.sh`.
+- [x] **Phase 9 — iOS IPA Support**: Created minimal UIKit ARM64 iOS app (`Fixtures/ExampleApp/`), built unsigned ARM64 device executable (`iphoneos` SDK) + matching `.dSYM` + `ExampleApp.ipa`, verified UUID matching and UUID mismatch rejection, and formally verified all 5/5 functions directly inside `ExampleApp.ipa`.
+- [x] **Phase 10 — Documentation & Demo**: Wrote `README.md`, `docs/architecture.md` (with Mermaid diagram), `docs/trusted-computing-base.md`, `docs/limitations.md`, expanded Swift unit tests (5/5 passing), and verified end-to-end `./Scripts/demo.sh` (exit code 0 in 27s).
 
 ## Technical Decisions
 
